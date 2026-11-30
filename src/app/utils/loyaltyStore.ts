@@ -1,4 +1,4 @@
-// Prototype loyalty data layer (BRD v2.1, Section 16).
+// Prototype loyalty data layer (BRD v2.3, Section 16).
 // Everything here is sample data kept in localStorage so the admin screens can be clicked through.
 // In production all of this lives in the Dukan Loyalty Engine and every change fires the Cropwise webhook.
 
@@ -22,6 +22,11 @@ function seeded(seed: number) {
   let s = seed;
   return () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
 }
+
+// Points are valid for one year from the date they are earned, e.g. earned 7 Dec 2026 → valid until 7 Dec 2027.
+// Each earning expires on its own date.
+export const POINTS_VALIDITY_DAYS = 365;
+export const expiryOf = (earnedAt: string) => { const d = new Date(earnedAt); d.setFullYear(d.getFullYear() + 1); return d.toISOString(); };
 
 // ── Product catalogue (SKU) ──────────────────────────────────────────────────
 export interface CatalogueProduct { sku: string; name: string; category: string; price: number }
@@ -78,7 +83,7 @@ export function getActiveProgram(): ActiveProgram {
     name: s.programName ?? 'Rabi Loyalty Program 2026',
     standardPointsPerRs: s.standardPointsPerRs ?? 0.01,
     minPurchaseForPoints: s.minPurchaseForPoints ?? 100,
-    pointsValidityDays: s.pointsValidityDays ?? 365,
+    pointsValidityDays: POINTS_VALIDITY_DAYS,
     redemptionRate: s.redemptionRate ?? 1,
     unlistedProducts: s.unlistedProducts ?? 'standard',
     rules,
@@ -195,9 +200,8 @@ export function balanceOf(mobile: string) {
   const redeemed = -sum('REDEEM');
   const expired = -sum('EXPIRE');
   const adjusted = sum('ADJUST');
-  const validity = getActiveProgram().pointsValidityDays;
   const soon = Date.now() + 30 * 86400000;
-  const expiringSoon = rows.filter(r => r.type === 'EARN' && new Date(r.at).getTime() + validity * 86400000 < soon).reduce((s, r) => s + r.points, 0);
+  const expiringSoon = rows.filter(r => r.type === 'EARN' && new Date(expiryOf(r.at)).getTime() < soon).reduce((s, r) => s + r.points, 0);
   return { earned, redeemed, expired, adjusted, balance: earned - redeemed - expired + adjusted, expiringSoon: Math.min(expiringSoon, Math.max(0, earned - redeemed - expired + adjusted)), last: rows[0] };
 }
 
@@ -237,12 +241,12 @@ export function createAdjustment(input: Omit<Adjustment, 'id' | 'at' | 'balanceB
 export const hasReversalFor = (ref: string) => getAdjustments().some(a => a.type === 'Return reversal' && a.linkedRef === ref);
 
 // ── Blacklist ────────────────────────────────────────────────────────────────
-export type BlacklistScope = 'Earning & redemption' | 'Redemption only' | 'Earning only';
-export interface BlacklistEntry { mobile: string; growerId: string; name: string; scope: BlacklistScope; reason: string; at: string; by: string; active: boolean; removedAt?: string; removedBy?: string }
+// A blacklisted number can still use the app, but earns no points and gets no loyalty benefits.
+export interface BlacklistEntry { mobile: string; growerId: string; name: string; reason: string; at: string; by: string; active: boolean; removedAt?: string; removedBy?: string }
 
 const BL_KEY = 'loyaltyBlacklist_v1';
 const SAMPLE_BLACKLIST: BlacklistEntry[] = [
-  { mobile: '0324-0000125', growerId: 'CWG-100317', name: 'Kashif Mehmood', scope: 'Earning & redemption', reason: 'Franchise owner family number – redemption analysis', at: new Date(Date.now() - 9 * 86400000).toISOString(), by: 'Admin User', active: true },
+  { mobile: '0324-0000125', growerId: 'CWG-100317', name: 'Kashif Mehmood', reason: 'Franchise owner family number – redemption analysis', at: new Date(Date.now() - 9 * 86400000).toISOString(), by: 'Admin User', active: true },
 ];
 export const getBlacklist = (): BlacklistEntry[] => load(BL_KEY, SAMPLE_BLACKLIST);
 export const saveBlacklist = (l: BlacklistEntry[]) => save(BL_KEY, l);
@@ -261,15 +265,15 @@ export const getFraudRules = (): FraudRules => ({ ...DEFAULT_FRAUD_RULES, ...loa
 export const saveFraudRules = (r: FraudRules) => save(RULES_KEY, r);
 
 export type FraudStatus = 'Open' | 'Under review' | 'Closed';
-export interface FraudCase { id: string; at: string; growerId: string; mobile: string; name: string; type: string; detail: string; score: number; franchise: string; status: FraudStatus }
+export interface FraudCase { id: string; at: string; growerId: string; mobile: string; name: string; type: string; detail: string; franchise: string; status: FraudStatus }
 
 const FRAUD_KEY = 'loyaltyFraudStatus_v1';
 const SAMPLE_FRAUD: FraudCase[] = [
-  { id: 'FR-0091', at: new Date(Date.now() - 1 * 86400000).toISOString(), growerId: 'CWG-100322', mobile: '0347-1112233', name: 'Naveed Akram', type: 'Repeated returns after earning', detail: '3 returns in 20 days after points were credited', score: 82, franchise: 'Faisalabad Branch', status: 'Open' },
-  { id: 'FR-0090', at: new Date(Date.now() - 2 * 86400000).toISOString(), growerId: 'CWG-100317', mobile: '0324-0000125', name: 'Kashif Mehmood', type: 'Franchise-linked number', detail: 'Number registered to franchise owner family; 9 redemptions at the same franchise', score: 91, franchise: 'Lahore Branch', status: 'Closed' },
-  { id: 'FR-0089', at: new Date(Date.now() - 3 * 86400000).toISOString(), growerId: 'CWG-100270', mobile: '0345-4443322', name: 'Bilal Raza', type: 'Redemptions per day above limit', detail: '4 redemptions on the same day (limit 2)', score: 64, franchise: 'Lahore Branch', status: 'Under review' },
-  { id: 'FR-0088', at: new Date(Date.now() - 4 * 86400000).toISOString(), growerId: 'CWG-100288', mobile: '0301-2223344', name: 'Zainab Hassan', type: 'High-value redemption', detail: '1,450 points redeemed in one transaction (limit 1,000)', score: 55, franchise: 'Islamabad Branch', status: 'Open' },
-  { id: 'FR-0087', at: new Date(Date.now() - 6 * 86400000).toISOString(), growerId: 'CWG-100295', mobile: '0311-6667788', name: 'Imran Sheikh', type: 'Franchise-linked number', detail: '6 numbers redeeming only at this franchise, registered on the same day', score: 71, franchise: 'Main Branch – Karachi', status: 'Open' },
+  { id: 'FR-0091', at: new Date(Date.now() - 1 * 86400000).toISOString(), growerId: 'CWG-100322', mobile: '0347-1112233', name: 'Naveed Akram', type: 'Repeated returns after earning', detail: '3 returns in 20 days after points were credited', franchise: 'Faisalabad Branch', status: 'Open' },
+  { id: 'FR-0090', at: new Date(Date.now() - 2 * 86400000).toISOString(), growerId: 'CWG-100317', mobile: '0324-0000125', name: 'Kashif Mehmood', type: 'Franchise-linked number', detail: 'Number registered to franchise owner family; 9 redemptions at the same franchise', franchise: 'Lahore Branch', status: 'Closed' },
+  { id: 'FR-0089', at: new Date(Date.now() - 3 * 86400000).toISOString(), growerId: 'CWG-100270', mobile: '0345-4443322', name: 'Bilal Raza', type: 'Redemptions per day above limit', detail: '4 redemptions on the same day (limit 2)', franchise: 'Lahore Branch', status: 'Under review' },
+  { id: 'FR-0088', at: new Date(Date.now() - 4 * 86400000).toISOString(), growerId: 'CWG-100288', mobile: '0301-2223344', name: 'Zainab Hassan', type: 'High-value redemption', detail: '1,450 points redeemed in one transaction (limit 1,000)', franchise: 'Islamabad Branch', status: 'Open' },
+  { id: 'FR-0087', at: new Date(Date.now() - 6 * 86400000).toISOString(), growerId: 'CWG-100295', mobile: '0311-6667788', name: 'Imran Sheikh', type: 'Franchise-linked number', detail: '6 numbers redeeming only at this franchise, registered on the same day', franchise: 'Main Branch – Karachi', status: 'Open' },
 ];
 export function getFraudCases(): FraudCase[] {
   const status = load<Record<string, FraudStatus>>(FRAUD_KEY, {});
@@ -303,7 +307,7 @@ export function checkCode(raw: string): CodeCheck {
   const grower = findGrower(code.mobile);
   if (!grower) return { ok: false, reason: 'Grower not found.' };
   const bl = blacklistFor(code.mobile);
-  if (bl && bl.scope !== 'Earning only') return { ok: false, reason: `This number is blacklisted (${bl.reason}). Redemption is blocked.` };
+  if (bl) return { ok: false, reason: `This number is blacklisted (${bl.reason}). Loyalty benefits are blocked.` };
   return { ok: true, code, grower, balance: balanceOf(code.mobile).balance };
 }
 

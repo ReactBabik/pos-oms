@@ -69,7 +69,7 @@ export function OrderLoyaltyPanel({ order }: { order: { id: string; phone: strin
   const calc = pointsForItems(order.items);
   const grower = findGrower(order.phone);
   const blocked = blacklistFor(order.phone);
-  const earnBlocked = blocked && blocked.scope !== 'Redemption only';
+  const earnBlocked = !!blocked;
   const status =
     order.stage === 'cancelled' ? { text: 'No points: order cancelled', tone: 'text-gray-500' }
       : earnBlocked ? { text: 'Earning blocked: number is blacklisted', tone: 'text-red-600' }

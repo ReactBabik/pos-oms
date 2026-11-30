@@ -8,7 +8,7 @@ import { Label } from './ui/label';
 import { Badge } from './ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import {
-  PRIMARY, BlacklistEntry, BlacklistScope, FraudCase, FraudStatus, findGrower, getBlacklist, getFraudCases, getFraudRules,
+  PRIMARY, BlacklistEntry, FraudCase, FraudStatus, findGrower, getBlacklist, getFraudCases, getFraudRules,
   saveBlacklist, setFraudStatus, normalizeMobile,
 } from '../utils/loyaltyStore';
 
@@ -17,13 +17,11 @@ const STATUS_STYLE: Record<FraudStatus, string> = {
   'Under review': 'bg-amber-50 text-amber-700 border-amber-200',
   Closed: 'bg-gray-50 text-gray-600 border-gray-200',
 };
-const scoreColor = (s: number) => s >= 80 ? 'bg-red-500' : s >= 60 ? 'bg-amber-500' : 'bg-yellow-400';
 
 export function LoyaltyRisk() {
   const [cases, setCases] = useState<FraudCase[]>(getFraudCases);
   const [blacklist, setBlacklist] = useState<BlacklistEntry[]>(getBlacklist);
   const [mobile, setMobile] = useState('');
-  const [scope, setScope] = useState<BlacklistScope>('Earning & redemption');
   const [reason, setReason] = useState('');
   const rules = getFraudRules();
 
@@ -34,14 +32,14 @@ export function LoyaltyRisk() {
     toast.success(`${id} marked ${s}`);
   };
 
-  const block = (m: string, sc: BlacklistScope, why: string) => {
+  const block = (m: string, why: string) => {
     const g = findGrower(m);
     if (!g) return toast.error('No loyalty member with this number');
     if (!why.trim()) return toast.error('Reason is required');
     if (blacklist.some(b => b.active && normalizeMobile(b.mobile) === normalizeMobile(m))) return toast.error('Number is already blacklisted');
-    const next = [{ mobile: g.mobile, growerId: g.growerId, name: g.name, scope: sc, reason: why.trim(), at: new Date().toISOString(), by: 'Admin User', active: true }, ...blacklist];
+    const next = [{ mobile: g.mobile, growerId: g.growerId, name: g.name, reason: why.trim(), at: new Date().toISOString(), by: 'Admin User', active: true }, ...blacklist];
     saveBlacklist(next); setBlacklist(next);
-    toast.success(`${g.mobile} blacklisted (${sc}). POS, checkout and code validation will reject it.`);
+    toast.success(`${g.mobile} blacklisted. No points will be earned or redeemed; the app stays usable.`);
   };
 
   const unblock = (m: string) => {
@@ -93,7 +91,7 @@ export function LoyaltyRisk() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-gray-50 text-xs text-gray-500">
-                <tr>{['Case', 'Grower', 'Fraud type', 'Score', 'Franchise', 'Status', 'Action'].map(h => <th key={h} className="text-left px-3 py-2.5 font-medium whitespace-nowrap">{h}</th>)}</tr>
+                <tr>{['Case', 'Grower', 'Fraud type', 'Franchise', 'Status', 'Action'].map(h => <th key={h} className="text-left px-3 py-2.5 font-medium whitespace-nowrap">{h}</th>)}</tr>
               </thead>
               <tbody className="divide-y">
                 {cases.map(c => {
@@ -103,12 +101,6 @@ export function LoyaltyRisk() {
                       <td className="px-3 py-2.5 whitespace-nowrap"><p className="font-medium">{c.id}</p><p className="text-xs text-gray-400">{new Date(c.at).toLocaleDateString()}</p></td>
                       <td className="px-3 py-2.5"><p className="font-medium whitespace-nowrap">{c.name}</p><p className="text-xs text-gray-500 whitespace-nowrap">{c.growerId} · {c.mobile}</p></td>
                       <td className="px-3 py-2.5 min-w-[220px]"><p>{c.type}</p><p className="text-xs text-gray-500">{c.detail}</p></td>
-                      <td className="px-3 py-2.5">
-                        <div className="flex items-center gap-2">
-                          <div className="w-14 h-1.5 rounded-full bg-gray-100"><div className={`h-1.5 rounded-full ${scoreColor(c.score)}`} style={{ width: `${c.score}%` }} /></div>
-                          <span className="text-xs font-semibold">{c.score}</span>
-                        </div>
-                      </td>
                       <td className="px-3 py-2.5 text-xs whitespace-nowrap">{c.franchise}</td>
                       <td className="px-3 py-2.5">
                         <Select value={c.status} onValueChange={v => updateStatus(c.id, v as FraudStatus)}>
@@ -119,7 +111,7 @@ export function LoyaltyRisk() {
                       <td className="px-3 py-2.5">
                         {isBlocked
                           ? <Badge variant="outline" className="text-red-700 border-red-200 bg-red-50 whitespace-nowrap"><Ban className="size-3 mr-1" />Blacklisted</Badge>
-                          : <Button size="sm" variant="outline" className="h-8 text-xs text-red-700 whitespace-nowrap" onClick={() => block(c.mobile, 'Earning & redemption', `Fraud case ${c.id}: ${c.type}`)}><Ban className="size-3.5 mr-1" />Blacklist</Button>}
+                          : <Button size="sm" variant="outline" className="h-8 text-xs text-red-700 whitespace-nowrap" onClick={() => block(c.mobile, `Fraud case ${c.id}: ${c.type}`)}><Ban className="size-3.5 mr-1" />Blacklist</Button>}
                       </td>
                     </tr>
                   );
@@ -135,40 +127,32 @@ export function LoyaltyRisk() {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2"><Ban className="size-4" style={{ color: PRIMARY }} /> User Blacklist</CardTitle>
-            <CardDescription>A blacklisted number is rejected at POS, ecommerce checkout and redemption code validation.</CardDescription>
+            <CardDescription>A blacklisted grower can keep using the app, but earns no points and cannot redeem or receive loyalty benefits.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid sm:grid-cols-3 gap-3 rounded-lg border bg-gray-50 p-3">
+            <div className="grid sm:grid-cols-2 gap-3 rounded-lg border bg-gray-50 p-3">
               <div className="space-y-1.5">
                 <Label className="text-xs">Mobile number</Label>
                 <Input className="h-9 bg-white" placeholder="03XX-XXXXXXX" value={mobile} onChange={e => setMobile(e.target.value)} />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs">Block</Label>
-                <Select value={scope} onValueChange={v => setScope(v as BlacklistScope)}>
-                  <SelectTrigger className="h-9 bg-white"><SelectValue /></SelectTrigger>
-                  <SelectContent>{(['Earning & redemption', 'Redemption only', 'Earning only'] as BlacklistScope[]).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
                 <Label className="text-xs">Reason</Label>
                 <Input className="h-9 bg-white" placeholder="Why is this number blocked?" value={reason} onChange={e => setReason(e.target.value)} />
               </div>
-              <Button className="sm:col-span-3 text-white hover:opacity-90" style={{ backgroundColor: PRIMARY }}
-                onClick={() => { block(mobile, scope, reason); setMobile(''); setReason(''); }}>
+              <Button className="sm:col-span-2 text-white hover:opacity-90" style={{ backgroundColor: PRIMARY }}
+                onClick={() => { block(mobile, reason); setMobile(''); setReason(''); }}>
                 <Ban className="size-4 mr-1.5" /> Add to blacklist
               </Button>
             </div>
             <div className="border rounded-lg overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-gray-50 text-xs text-gray-500">
-                  <tr>{['Grower', 'Scope', 'Reason', 'Blocked', 'Status', ''].map(h => <th key={h} className="text-left px-3 py-2 font-medium whitespace-nowrap">{h}</th>)}</tr>
+                  <tr>{['Grower', 'Reason', 'Blocked', 'Status', ''].map(h => <th key={h} className="text-left px-3 py-2 font-medium whitespace-nowrap">{h}</th>)}</tr>
                 </thead>
                 <tbody className="divide-y">
                   {blacklist.map((b, i) => (
                     <tr key={b.mobile + i} className="align-top">
                       <td className="px-3 py-2"><p className="font-medium whitespace-nowrap">{b.name}</p><p className="text-xs text-gray-500">{b.mobile}</p></td>
-                      <td className="px-3 py-2 text-xs whitespace-nowrap">{b.scope}</td>
                       <td className="px-3 py-2 text-xs min-w-[160px]">{b.reason}</td>
                       <td className="px-3 py-2 text-xs whitespace-nowrap">{new Date(b.at).toLocaleDateString()}<br /><span className="text-gray-400">{b.by}</span></td>
                       <td className="px-3 py-2">{b.active
@@ -177,7 +161,7 @@ export function LoyaltyRisk() {
                       <td className="px-3 py-2">{b.active && <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => unblock(b.mobile)}><Undo2 className="size-3.5 mr-1" />Unblock</Button>}</td>
                     </tr>
                   ))}
-                  {blacklist.length === 0 && <tr><td colSpan={6} className="text-center py-6 text-gray-400"><ShieldCheck className="size-5 mx-auto mb-1" />No blacklisted numbers</td></tr>}
+                  {blacklist.length === 0 && <tr><td colSpan={5} className="text-center py-6 text-gray-400"><ShieldCheck className="size-5 mx-auto mb-1" />No blacklisted numbers</td></tr>}
                 </tbody>
               </table>
             </div>

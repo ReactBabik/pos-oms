@@ -5,7 +5,7 @@ import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import {
-  PRIMARY, GROWERS, LedgerEntry, balanceOf, getActiveProgram, getAdjustments, getBlacklist, getFraudCases, getLedger,
+  PRIMARY, GROWERS, LedgerEntry, balanceOf, expiryOf, getActiveProgram, getAdjustments, getBlacklist, getFraudCases, getLedger,
 } from '../utils/loyaltyStore';
 
 type Row = Record<string, string | number>;
@@ -45,7 +45,7 @@ const REPORTS: ReportDef[] = [
     key: 'ledger', name: 'Transaction Ledger (Audit Log)', purpose: 'Every earn, redeem, adjust and expire entry', frequency: 'On demand',
     build: ledger => ledger.map(l => ({
       'Date & Time': new Date(l.at).toLocaleString(), 'Grower ID': l.growerId, Mobile: l.mobile, Type: l.type, Channel: l.channel, 'Order / Sale': l.ref,
-      Franchise: l.franchise, Product: l.product, SKU: l.sku, Qty: l.qty, 'Unit Price': l.unitPrice, 'Cart Value': l.cartValue, Points: l.points,
+      Franchise: l.franchise, Product: l.product, SKU: l.sku, Qty: l.qty, 'Unit Price': l.unitPrice, 'Cart Value': l.cartValue, Points: l.points, 'Expires On': l.type === 'EARN' ? day(expiryOf(l.at)) : '—',
       Lat: l.lat.toFixed(3), Long: l.lng.toFixed(3), User: l.by,
     })),
   },
@@ -83,16 +83,16 @@ const REPORTS: ReportDef[] = [
   },
   {
     key: 'expiry', name: 'Points Expiry Report', purpose: 'Points expiring in the next 30 days and already expired', frequency: 'Monthly',
-    build: () => GROWERS.map(g => { const b = balanceOf(g.mobile); return { 'Grower ID': g.growerId, Name: g.name, Mobile: g.mobile, Balance: b.balance, 'Expiring in 30 days': b.expiringSoon, 'Expired Points': b.expired, 'Validity (days)': getActiveProgram().pointsValidityDays }; })
+    build: () => GROWERS.map(g => { const b = balanceOf(g.mobile); return { 'Grower ID': g.growerId, Name: g.name, Mobile: g.mobile, Balance: b.balance, 'Expiring in 30 days': b.expiringSoon, 'Expired Points': b.expired }; })
       .sort((a, b) => (b['Expiring in 30 days'] as number) - (a['Expiring in 30 days'] as number)),
   },
   {
-    key: 'fraud', name: 'Fraud Report', purpose: 'Flagged growers with fraud type, score and status', frequency: 'Daily',
-    build: () => getFraudCases().map(f => ({ Case: f.id, Date: day(f.at), 'Grower ID': f.growerId, Mobile: f.mobile, 'Fraud Type': f.type, 'Fraud Score': f.score, Franchise: f.franchise, Status: f.status })),
+    key: 'fraud', name: 'Fraud Report', purpose: 'Flagged growers with fraud type and status', frequency: 'Daily',
+    build: () => getFraudCases().map(f => ({ Case: f.id, Date: day(f.at), 'Grower ID': f.growerId, Mobile: f.mobile, 'Fraud Type': f.type, Franchise: f.franchise, Status: f.status })),
   },
   {
     key: 'blacklist', name: 'Blacklist Report', purpose: 'Blocked numbers and history', frequency: 'On demand',
-    build: () => getBlacklist().map(b => ({ Mobile: b.mobile, 'Grower ID': b.growerId, Name: b.name, Scope: b.scope, Reason: b.reason, 'Blocked By': b.by, Date: day(b.at), Status: b.active ? 'Active' : 'Removed' })),
+    build: () => getBlacklist().map(b => ({ Mobile: b.mobile, 'Grower ID': b.growerId, Name: b.name, Reason: b.reason, 'Blocked By': b.by, Date: day(b.at), Status: b.active ? 'Active' : 'Removed' })),
   },
 ];
 

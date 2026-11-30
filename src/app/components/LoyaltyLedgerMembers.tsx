@@ -5,7 +5,7 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Badge } from './ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-import { GROWERS, LedgerType, balanceOf, blacklistFor, getLedger } from '../utils/loyaltyStore';
+import { GROWERS, LedgerType, balanceOf, blacklistFor, expiryOf, getLedger } from '../utils/loyaltyStore';
 
 const PAGE = 25;
 const TYPE_STYLE: Record<LedgerType, string> = {
@@ -49,7 +49,7 @@ export function LoyaltyLedger() {
           <Button variant="outline" size="sm" onClick={() => exportCSV(rows.map(l => ({
             'Date & Time': new Date(l.at).toLocaleString(), 'Grower ID': l.growerId, Grower: l.name, Mobile: l.mobile, Type: l.type, Channel: l.channel,
             'Order / Sale': l.ref, Franchise: l.franchise, Product: l.product, SKU: l.sku, Qty: l.qty, 'Unit Price': l.unitPrice, 'Cart Value': l.cartValue,
-            Points: l.points, Latitude: l.lat.toFixed(4), Longitude: l.lng.toFixed(4), User: l.by,
+            Points: l.points, 'Expires On': l.type === 'EARN' ? new Date(expiryOf(l.at)).toLocaleDateString() : '—', Latitude: l.lat.toFixed(4), Longitude: l.lng.toFixed(4), User: l.by,
           })), 'loyalty-ledger.csv')}>
             <Download className="size-4 mr-1.5" /> Export CSV
           </Button>
@@ -84,7 +84,7 @@ export function LoyaltyLedger() {
         <div className="overflow-x-auto border rounded-lg">
           <table className="w-full text-sm">
             <thead className="bg-gray-50 text-xs text-gray-500">
-              <tr>{['Date & Time', 'Grower', 'Type', 'Channel', 'Order / Sale', 'Product / SKU', 'Qty × Price', 'Cart', 'Points', 'Franchise', 'Location', 'User'].map(h => <th key={h} className="text-left px-3 py-2.5 font-medium whitespace-nowrap">{h}</th>)}</tr>
+              <tr>{['Date & Time', 'Grower', 'Type', 'Channel', 'Order / Sale', 'Product / SKU', 'Qty × Price', 'Cart', 'Points', 'Expires On', 'Franchise', 'Location', 'User'].map(h => <th key={h} className="text-left px-3 py-2.5 font-medium whitespace-nowrap">{h}</th>)}</tr>
             </thead>
             <tbody className="divide-y">
               {shown.map(l => (
@@ -98,12 +98,13 @@ export function LoyaltyLedger() {
                   <td className="px-3 py-2 text-xs whitespace-nowrap">{l.qty ? `${l.qty} × ${l.unitPrice.toLocaleString()}` : '—'}</td>
                   <td className="px-3 py-2 text-xs whitespace-nowrap">{l.cartValue ? `PKR ${l.cartValue.toLocaleString()}` : '—'}</td>
                   <td className={`px-3 py-2 font-semibold whitespace-nowrap ${l.points >= 0 ? 'text-[#C7359C]' : 'text-emerald-700'}`}>{l.points > 0 ? '+' : ''}{l.points}</td>
+                  <td className="px-3 py-2 text-xs text-gray-500 whitespace-nowrap">{l.type === 'EARN' ? new Date(expiryOf(l.at)).toLocaleDateString() : '—'}</td>
                   <td className="px-3 py-2 text-xs text-gray-500 whitespace-nowrap">{l.franchise}</td>
                   <td className="px-3 py-2 text-xs text-gray-400 whitespace-nowrap"><MapPin className="size-3 inline mr-0.5" />{l.lat.toFixed(2)}, {l.lng.toFixed(2)}</td>
                   <td className="px-3 py-2 text-xs text-gray-500 whitespace-nowrap">{l.by}</td>
                 </tr>
               ))}
-              {shown.length === 0 && <tr><td colSpan={12} className="text-center py-10 text-gray-400">No ledger entries found</td></tr>}
+              {shown.length === 0 && <tr><td colSpan={13} className="text-center py-10 text-gray-400">No ledger entries found</td></tr>}
             </tbody>
           </table>
         </div>

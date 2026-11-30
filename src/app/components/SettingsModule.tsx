@@ -162,7 +162,7 @@ export function SettingsModule() {
         createdAt: new Date().toISOString(),
         standardPointsPerRs: s.standardPointsPerRs ?? 1,
         minPurchaseForPoints: s.minPurchaseForPoints ?? 100,
-        pointsValidityDays: s.pointsValidityDays ?? 365,
+        pointsValidityDays: 365,
         redemptionRate: s.redemptionRate ?? 0.5,
         minPointsToRedeem: s.minPointsToRedeem ?? 100,
         maxRedemptionPct: s.maxRedemptionPct ?? 20,
@@ -197,7 +197,7 @@ export function SettingsModule() {
         unlistedProducts: active.unlistedProducts ?? 'standard',
         standardPointsPerRs: active.standardPointsPerRs,
         minPurchaseForPoints: active.minPurchaseForPoints,
-        pointsValidityDays: active.pointsValidityDays,
+        pointsValidityDays: 365,
         redemptionRate: active.redemptionRate,
         minPointsToRedeem: active.minPointsToRedeem,
         maxRedemptionPct: active.maxRedemptionPct,
@@ -272,7 +272,7 @@ export function SettingsModule() {
       toDate: '',
       standardPointsPerRs: prog.standardPointsPerRs,
       minPurchaseForPoints: prog.minPurchaseForPoints,
-      pointsValidityDays: prog.pointsValidityDays,
+      pointsValidityDays: 365,
       redemptionRate: prog.redemptionRate,
       minPointsToRedeem: prog.minPointsToRedeem,
       maxRedemptionPct: prog.maxRedemptionPct,
@@ -493,7 +493,7 @@ export function SettingsModule() {
                   </div>
                   <div className="p-3 rounded-lg border bg-gray-50">
                     <p className="text-xs text-gray-400">Points Validity</p>
-                    <p className="text-lg font-bold text-gray-800">{vp.pointsValidityDays} days</p>
+                    <p className="text-lg font-bold text-gray-800">365 days</p>
                   </div>
                 </div>
 
@@ -614,8 +614,8 @@ export function SettingsModule() {
                     </div>
                     <div className="space-y-1.5">
                       <Label className="text-xs font-medium">Points Validity (Days)</Label>
-                      <Input type="number" min="1" value={fd.pointsValidityDays}
-                        onChange={e => setFd({ pointsValidityDays: parseInt(e.target.value) })} />
+                      <Input value="365" readOnly disabled />
+                      <p className="text-xs text-gray-500">One year from the date earned, e.g. earned 7 Dec 2026 → valid until 7 Dec 2027.</p>
                     </div>
                   </div>
                 </div>

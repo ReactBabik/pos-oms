@@ -762,7 +762,7 @@ export function LoyaltyModule({ language }: LoyaltyModuleProps) {
           <LoyaltyReports />
         </TabsContent>
 
-        {/* ── FINANCE (franchise settlements) ─────────────────────────────── */}
+        {/* ── FINANCE (view only)        ─────────────────────────────── */}
         <TabsContent value="finance" className="space-y-4">
           <LoyaltyFinance />
         </TabsContent>
